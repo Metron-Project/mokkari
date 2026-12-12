@@ -15,7 +15,15 @@ from datetime import datetime  # noqa: TC003
 from typing import TYPE_CHECKING, overload
 
 from mokkari.cache import ResourceEndpoint
-from mokkari.schemas.reading_list import ReadingListItem, ReadingListList, ReadingListRead
+from mokkari.schemas.reading_list import (
+    ReadingListAddItems,
+    ReadingListAddItemsResponse,
+    ReadingListItem,
+    ReadingListItemUpdate,
+    ReadingListList,
+    ReadingListPost,
+    ReadingListRead,
+)
 
 if TYPE_CHECKING:
     from mokkari._endpoints._helpers import EndpointHelpers as _Base
@@ -28,6 +36,10 @@ class ReadingListEndpoints(_Base):
 
     A mixin: it relies on the request, cache and validation helpers of ``Session``
     (see ``EndpointHelpers``).
+
+    Every write drops all of the cached reading list entries, not only the list
+    written: a list's detail shows the names of the lists before and after it, and
+    changing its items changes its modification time.
     """
 
     # Reading List methods
@@ -42,7 +54,8 @@ class ReadingListEndpoints(_Base):
 
         Note: This endpoint requires authentication. Users can access:
         - Authenticated users: Public lists + own lists
-        - Admin users: Public lists + own lists + Metron's lists
+        - Admin users and "reading list editor" members: Public lists + own lists +
+          Metron's lists
 
         Args:
             _id: The unique identifier for the reading list.
@@ -67,7 +80,8 @@ class ReadingListEndpoints(_Base):
 
         Note: This endpoint requires authentication. Users can access:
         - Authenticated users: Public lists + own lists
-        - Admin users: Public lists + own lists + Metron's lists
+        - Admin users and "reading list editor" members: Public lists + own lists +
+          Metron's lists
 
         Args:
             params: Optional dictionary of query parameters for filtering results.
@@ -106,3 +120,179 @@ class ReadingListEndpoints(_Base):
         """
         resp = self._get_results([ResourceEndpoint.READING_LIST, _id, "items"])
         return self._validate_list_response(resp, ReadingListItem)
+
+    def reading_list_post(self, data: ReadingListPost) -> ReadingListRead:
+        """Create a reading list owned by the authenticated user.
+
+        Note: This endpoint requires authentication. Only staff can set
+        ``attribution_source`` and ``attribution_url``; Metron ignores them for other
+        users.
+
+        Args:
+            data: ReadingListPost object with the new list's fields. ``name`` is required.
+
+        Returns:
+            ReadingListRead: The new reading list.
+
+        Raises:
+            ApiError: If the user already has a list with this name and attribution
+                source, or if there's an API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import ListType, ReadingListPost
+            >>> rl = session.reading_list_post(
+            ...     ReadingListPost(name="Secret Wars (2015)", list_type=ListType.EVENT)
+            ... )
+            >>> print(rl.id)
+        """
+        return self._handle_write_request(
+            "POST", [ResourceEndpoint.READING_LIST], data, ReadingListRead
+        )
+
+    def reading_list_patch(self, _id: int, data: ReadingListPost) -> ReadingListRead:
+        """Update a reading list.
+
+        Only the fields set on ``data`` are changed.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            data: ReadingListPost object with the fields to change.
+
+        Returns:
+            ReadingListRead: The updated reading list.
+
+        Raises:
+            ApiError: If the list is not found, the user can't manage it, or there's an
+                API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> rl = session.reading_list_patch(1, ReadingListPost(is_private=True))
+        """
+        return self._handle_write_request(
+            "PATCH", [ResourceEndpoint.READING_LIST, _id], data, ReadingListRead
+        )
+
+    def reading_list_delete(self, _id: int) -> None:
+        """Delete a reading list.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+
+        Raises:
+            ApiError: If the list is not found, the user can't manage it, or there's an
+                API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> session.reading_list_delete(1)
+        """
+        self._send_void("DELETE", [ResourceEndpoint.READING_LIST, _id])
+
+    def reading_list_add_items(
+        self, _id: int, data: ReadingListAddItems
+    ) -> ReadingListAddItemsResponse:
+        """Add issues to a reading list, in the order given.
+
+        Issues already on the list are skipped. If any issue doesn't exist, nothing is
+        added.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            data: ReadingListAddItems object with the issue ids and where to add them.
+
+        Returns:
+            ReadingListAddItemsResponse: The number of issues added, the ids skipped, and
+                the new items.
+
+        Raises:
+            ApiError: If the list or an issue is not found, the user can't manage the
+                list, or there's an API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import ReadingListAddItems
+            >>> result = session.reading_list_add_items(
+            ...     1, ReadingListAddItems(issue_ids=[5432, 5433, 6120])
+            ... )
+            >>> print(f"Added {result.added_count}, skipped {result.skipped_issue_ids}")
+        """
+        return self._handle_write_request(
+            "POST",
+            [ResourceEndpoint.READING_LIST, _id, "items", "add"],
+            data,
+            ReadingListAddItemsResponse,
+        )
+
+    def reading_list_update_item(
+        self, _id: int, item_pk: int, data: ReadingListItemUpdate
+    ) -> ReadingListItem:
+        """Move a reading list item and/or change its issue type.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            item_pk: The unique identifier of the reading list item.
+            data: ReadingListItemUpdate object with the item's new position and/or issue
+                type.
+
+        Returns:
+            ReadingListItem: The updated item.
+
+        Raises:
+            ApiError: If the list or item is not found, the user can't manage the list,
+                or there's an API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import IssueType, ReadingListItemUpdate
+            >>> item = session.reading_list_update_item(
+            ...     1, 101, ReadingListItemUpdate(order=1, issue_type=IssueType.PROLOGUE)
+            ... )
+        """
+        return self._handle_write_request(
+            "PATCH",
+            [ResourceEndpoint.READING_LIST, _id, "items", item_pk, "update"],
+            data,
+            ReadingListItem,
+        )
+
+    def reading_list_remove_item(self, _id: int, item_pk: int) -> None:
+        """Remove an item from a reading list.
+
+        The remaining items are renumbered 1..n.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            item_pk: The unique identifier of the reading list item to remove.
+
+        Raises:
+            ApiError: If the list or item is not found, the user can't manage the list,
+                or there's an API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> session.reading_list_remove_item(1, 101)
+        """
+        self._send_void("DELETE", [ResourceEndpoint.READING_LIST, _id, "items", item_pk, "remove"])

@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Methods for Metron's new reading list write endpoints:
+  `Session.reading_list_post()`, `reading_list_patch()` and
+  `reading_list_delete()` create, edit and delete a list, and
+  `reading_list_add_items()`, `reading_list_update_item()` and
+  `reading_list_remove_item()` add issues to a list, move an item or change its
+  issue type, and remove an item. They take the new `ReadingListPost`,
+  `ReadingListAddItems` and `ReadingListItemUpdate` models, and
+  `reading_list_add_items()` returns a `ReadingListAddItemsResponse`. The
+  `IssueType` and `AddPosition` enums are added for their fields. Choice fields
+  take a code or the label Metron returns (e.g. `Tie-In`), so a value read back
+  can be sent unchanged. Each write drops every cached reading list entry, since
+  a list's detail shows the names of the lists before and after it.
+- `ListType.CREATOR`, a list type Metron already returns.
+
 ## [5.2.0] - 2026-11-21
 
 ### Added
