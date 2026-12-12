@@ -33,11 +33,19 @@ __all__ = [
     "ReadingListRead",
 ]
 
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import Field, HttpUrl, PositiveInt, TypeAdapter, field_validator, model_validator
+from pydantic import (
+    BeforeValidator,
+    Field,
+    HttpUrl,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 from mokkari.schemas import BaseModel
 from mokkari.schemas.issue import BasicSeries
@@ -120,6 +128,56 @@ class AddPosition(StrEnum):
 
     END = "end"
     BEGINNING = "beginning"
+
+
+def _code_from_label(
+    enum_class: type[StrEnum], labels: Mapping[str, str] | None = None
+) -> Callable[[Any], Any]:
+    """Return a before-validator that turns a choice's label into its code.
+
+    Metron's read endpoints return a choice's display label (e.g. "Tie-In") and its
+    write endpoints accept the label or the code, so a value read back can be sent
+    unchanged. Codes and labels are matched case-insensitively. Any other value is
+    passed on unchanged, for the enum to accept or reject.
+
+    Args:
+        enum_class: The enum whose members' values are the codes.
+        labels: Each code's label, where it isn't the code itself.
+
+    Returns:
+        The validator.
+    """
+    by_name = {member.value.casefold(): member for member in enum_class}
+    by_name.update((label.casefold(), enum_class(code)) for code, label in (labels or {}).items())
+
+    def convert(value: Any) -> Any:
+        if isinstance(value, str) and not isinstance(value, enum_class):
+            return by_name.get(value.strip().casefold(), value)
+        return value
+
+    return convert
+
+
+_ATTRIBUTION_SOURCE_LABELS: Mapping[str, str] = {
+    "CBRO": "Comic Book Reading Orders",
+    "CMRO": "Complete Marvel Reading Orders",
+    "CBH": "Comic Book Herald",
+    "CBT": "Comic Book Treasury",
+    "MG": "Marvel Guides",
+    "HTLC": "How To Love Comics",
+    "LOCG": "League of ComicGeeks",
+}
+_ISSUE_TYPE_LABELS: Mapping[str, str] = {"CORE": "Core Issue", "TIE_IN": "Tie-In"}
+
+# Each list type's label is its code in title case, e.g. "Event".
+_ListTypeInput = Annotated[ListType, BeforeValidator(_code_from_label(ListType))]
+_AttributionSourceInput = Annotated[
+    AttributionSource,
+    BeforeValidator(_code_from_label(AttributionSource, _ATTRIBUTION_SOURCE_LABELS)),
+]
+_IssueTypeInput = Annotated[
+    IssueType, BeforeValidator(_code_from_label(IssueType, _ISSUE_TYPE_LABELS))
+]
 
 
 class ReadingListIssue(BaseModel):
@@ -293,11 +351,13 @@ class ReadingListPost(BaseModel):
             can't be blank.
         desc (str, optional): The description of the reading list.
         list_type (ListType, optional): The type of the reading list. Metron defaults
-            to EVENT.
+            to EVENT. Its label (e.g. "Event"), as the read models hold it, is
+            accepted too.
         is_private (bool, optional): Whether the list is visible only to its owner.
             Metron defaults to False.
         attribution_source (AttributionSource, optional): Source the reading list was
-            obtained from. An empty string clears it. Staff only.
+            obtained from. Its label (e.g. "Comic Book Reading Orders") is accepted
+            too. An empty string clears it. Staff only.
         attribution_url (str, optional): URL of the page the reading list was
             obtained from. It must be a valid http(s) URL, and is sent as given. An empty
             string clears it. Staff only.
@@ -305,9 +365,9 @@ class ReadingListPost(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     desc: str | None = None
-    list_type: ListType | None = None
+    list_type: _ListTypeInput | None = None
     is_private: bool | None = None
-    attribution_source: AttributionSource | Literal[""] | None = None
+    attribution_source: _AttributionSourceInput | Literal[""] | None = None
     attribution_url: str | None = Field(default=None, max_length=200)
 
     @field_validator("attribution_url")
@@ -336,13 +396,13 @@ class ReadingListAddItems(BaseModel):
     once. If any id doesn't exist, Metron adds nothing.
 
     Attributes:
-        issue_ids (list[int]): The ids of the issues to add, in reading order
+        issue_ids (list[int]): The positive ids of the issues to add, in reading order
             (1 to 5,000 of them).
         position (AddPosition): Whether to add them after (the default) or before the
             existing items.
     """
 
-    issue_ids: list[PositiveInt] = Field(min_length=1, max_length=5000)
+    issue_ids: list[Annotated[int, Field(gt=0, strict=True)]] = Field(min_length=1, max_length=5000)
     position: AddPosition = AddPosition.END
 
 
@@ -370,12 +430,13 @@ class ReadingListItemUpdate(BaseModel):
     Attributes:
         order (int, optional): The item's new 1-based position. The rest of the list is
             renumbered around it, and a position past the end moves it to the end.
-        issue_type (IssueType, optional): The item's issue type. An empty string
+        issue_type (IssueType, optional): The item's issue type. Its label (e.g.
+            "Tie-In"), as ``ReadingListItem`` holds it, is accepted too. An empty string
             clears it.
     """
 
     order: int | None = Field(default=None, ge=1, strict=True)
-    issue_type: IssueType | Literal[""] | None = None
+    issue_type: _IssueTypeInput | Literal[""] | None = None
 
     @model_validator(mode="after")
     def check_a_field_is_set(self) -> "ReadingListItemUpdate":

@@ -580,6 +580,38 @@ def test_reading_list_post_accepts_codes():
     assert post.attribution_source is AttributionSource.CMRO
 
 
+@pytest.mark.parametrize(
+    ("fields", "field", "expected"),
+    [
+        ({"list_type": "Event"}, "list_type", ListType.EVENT),
+        ({"list_type": "characters"}, "list_type", ListType.CHARACTERS),
+        (
+            {"attribution_source": "Comic Book Reading Orders"},
+            "attribution_source",
+            AttributionSource.CBRO,
+        ),
+        (
+            {"attribution_source": "league of comicgeeks"},
+            "attribution_source",
+            AttributionSource.LOCG,
+        ),
+        ({"attribution_source": "cmro"}, "attribution_source", AttributionSource.CMRO),
+        ({"attribution_source": "Other"}, "attribution_source", AttributionSource.OTHER),
+    ],
+)
+def test_reading_list_post_accepts_labels(fields, field, expected):
+    """Labels, as the read models hold them, and codes in any case are accepted."""
+    post = ReadingListPost.model_validate(fields)
+    assert getattr(post, field) is expected
+
+
+def test_reading_list_post_accepts_list_type_read_back(reading_list_read_data):
+    """A list type read from Metron can be sent back."""
+    read = ReadingListRead(**{**reading_list_read_data, "list_type": "Event"})
+    post = ReadingListPost.model_validate({"list_type": read.list_type})
+    assert post.list_type is ListType.EVENT
+
+
 def test_reading_list_post_accepts_empty_attribution():
     """An empty attribution source or URL is kept, so it can clear the field."""
     post = ReadingListPost(attribution_source="", attribution_url="")
@@ -618,7 +650,9 @@ def test_reading_list_post_keeps_attribution_url_as_given():
     assert post.attribution_url == "https://Example.com"
 
 
-@pytest.mark.parametrize("issue_ids", [[], list(range(1, 5002)), [1, 0], [-5]])
+@pytest.mark.parametrize(
+    "issue_ids", [[], list(range(1, 5002)), [1, 0], [-5], [True], ["5"], [1.0]]
+)
 def test_reading_list_add_items_invalid_ids(issue_ids):
     """Between 1 and 5,000 issue ids, all positive, can be added at once."""
     with pytest.raises(ValidationError):
@@ -644,8 +678,37 @@ def test_reading_list_item_update():
 
 
 @pytest.mark.parametrize(
+    ("issue_type", "expected"),
+    [
+        ("Prologue", IssueType.PROLOGUE),
+        ("Core Issue", IssueType.CORE),
+        ("Tie-In", IssueType.TIE_IN),
+        ("tie_in", IssueType.TIE_IN),
+        ("EPILOGUE", IssueType.EPILOGUE),
+    ],
+)
+def test_reading_list_item_update_accepts_labels(issue_type, expected):
+    """Issue type labels, as ReadingListItem holds them, and codes in any case work."""
+    update = ReadingListItemUpdate.model_validate({"issue_type": issue_type})
+    assert update.issue_type is expected
+
+
+def test_reading_list_item_update_accepts_issue_type_read_back(reading_list_item_data):
+    """An item's issue type read from Metron can be sent back."""
+    item = ReadingListItem(**{**reading_list_item_data, "issue_type": "Tie-In"})
+    update = ReadingListItemUpdate.model_validate({"issue_type": item.issue_type})
+    assert update.issue_type is IssueType.TIE_IN
+
+
+@pytest.mark.parametrize(
     "fields",
-    [{}, {"order": 0}, {"order": True}, {"order": "2"}, {"issue_type": "INVALID"}],
+    [
+        {},
+        {"order": 0},
+        {"order": True},
+        {"order": "2"},
+        {"issue_type": "INVALID"},
+    ],
 )
 def test_reading_list_item_update_invalid(fields):
     """An item update needs a field, a positive order and a valid issue type."""
