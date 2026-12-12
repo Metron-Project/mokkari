@@ -37,11 +37,13 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import Field, HttpUrl, field_validator, model_validator
+from pydantic import Field, HttpUrl, PositiveInt, TypeAdapter, field_validator, model_validator
 
 from mokkari.schemas import BaseModel
 from mokkari.schemas.issue import BasicSeries
 from mokkari.schemas.user import User
+
+_HTTP_URL: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
 
 
 class AttributionSource(StrEnum):
@@ -287,7 +289,8 @@ class ReadingListPost(BaseModel):
     fields; Metron ignores them for other users.
 
     Attributes:
-        name (str, optional): The name of the reading list. Required when creating.
+        name (str, optional): The name of the reading list. Required when creating, and
+            can't be blank.
         desc (str, optional): The description of the reading list.
         list_type (ListType, optional): The type of the reading list. Metron defaults
             to EVENT.
@@ -295,16 +298,35 @@ class ReadingListPost(BaseModel):
             Metron defaults to False.
         attribution_source (AttributionSource, optional): Source the reading list was
             obtained from. An empty string clears it. Staff only.
-        attribution_url (HttpUrl, optional): URL of the page the reading list was
-            obtained from. An empty string clears it. Staff only.
+        attribution_url (str, optional): URL of the page the reading list was
+            obtained from. It must be a valid http(s) URL, and is sent as given. An empty
+            string clears it. Staff only.
     """
 
-    name: str | None = Field(default=None, max_length=255)
+    name: str | None = Field(default=None, min_length=1, max_length=255)
     desc: str | None = None
     list_type: ListType | None = None
     is_private: bool | None = None
     attribution_source: AttributionSource | Literal[""] | None = None
-    attribution_url: HttpUrl | Literal[""] | None = Field(default=None, max_length=200)
+    attribution_url: str | None = Field(default=None, max_length=200)
+
+    @field_validator("attribution_url")
+    @classmethod
+    def check_attribution_url(_cls, v: str | None) -> str | None:  # noqa: N804
+        """Raise an error unless ``attribution_url`` is empty or a valid http(s) URL.
+
+        The URL is checked as an ``HttpUrl`` but kept as given, since ``HttpUrl`` would
+        normalize it (e.g. add a trailing slash) before it's sent.
+
+        Args:
+            v: The value to validate
+
+        Returns:
+            The value, unchanged.
+        """
+        if v:
+            _HTTP_URL.validate_python(v)
+        return v
 
 
 class ReadingListAddItems(BaseModel):
@@ -320,7 +342,7 @@ class ReadingListAddItems(BaseModel):
             existing items.
     """
 
-    issue_ids: list[int] = Field(min_length=1, max_length=5000)
+    issue_ids: list[PositiveInt] = Field(min_length=1, max_length=5000)
     position: AddPosition = AddPosition.END
 
 
@@ -352,7 +374,7 @@ class ReadingListItemUpdate(BaseModel):
             clears it.
     """
 
-    order: int | None = Field(default=None, ge=1)
+    order: int | None = Field(default=None, ge=1, strict=True)
     issue_type: IssueType | Literal[""] | None = None
 
     @model_validator(mode="after")

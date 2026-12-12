@@ -593,7 +593,11 @@ def test_reading_list_post_accepts_empty_attribution():
         {"list_type": "INVALID"},
         {"attribution_source": "INVALID"},
         {"attribution_url": "not a url"},
+        {"attribution_url": "ftp://example.com/list"},
+        {"attribution_url": "https://example.com/" + "x" * 200},
         {"name": "x" * 256},
+        {"name": ""},
+        {"name": "   "},
     ],
 )
 def test_reading_list_post_invalid(fields):
@@ -608,9 +612,15 @@ def test_reading_list_add_items_defaults():
     assert data.position is AddPosition.END
 
 
-@pytest.mark.parametrize("issue_ids", [[], list(range(1, 5002))])
-def test_reading_list_add_items_invalid_length(issue_ids):
-    """Between 1 and 5,000 issue ids can be added at once."""
+def test_reading_list_post_keeps_attribution_url_as_given():
+    """A valid attribution URL isn't normalized, so Metron stores what was given."""
+    post = ReadingListPost(attribution_url="https://Example.com")
+    assert post.attribution_url == "https://Example.com"
+
+
+@pytest.mark.parametrize("issue_ids", [[], list(range(1, 5002)), [1, 0], [-5]])
+def test_reading_list_add_items_invalid_ids(issue_ids):
+    """Between 1 and 5,000 issue ids, all positive, can be added at once."""
     with pytest.raises(ValidationError):
         ReadingListAddItems(issue_ids=issue_ids)
 
@@ -633,7 +643,10 @@ def test_reading_list_item_update():
     assert ReadingListItemUpdate(issue_type="").issue_type == ""
 
 
-@pytest.mark.parametrize("fields", [{}, {"order": 0}, {"issue_type": "INVALID"}])
+@pytest.mark.parametrize(
+    "fields",
+    [{}, {"order": 0}, {"order": True}, {"order": "2"}, {"issue_type": "INVALID"}],
+)
 def test_reading_list_item_update_invalid(fields):
     """An item update needs a field, a positive order and a valid issue type."""
     with pytest.raises(ValidationError):
