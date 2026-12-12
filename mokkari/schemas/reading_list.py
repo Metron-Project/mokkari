@@ -2,28 +2,42 @@
 
 This module provides the following classes:
 
+- AddPosition
 - AttributionSource
+- IssueType
+- ListType
+- ReadingListAddItems
+- ReadingListAddItemsResponse
 - ReadingListIssue
 - ReadingListItem
+- ReadingListItemUpdate
 - ReadingListList
 - ReadingListNav
+- ReadingListPost
 - ReadingListRead
 """
 
 __all__ = [
+    "AddPosition",
     "AttributionSource",
+    "IssueType",
     "ListType",
+    "ReadingListAddItems",
+    "ReadingListAddItemsResponse",
     "ReadingListIssue",
     "ReadingListItem",
+    "ReadingListItemUpdate",
     "ReadingListList",
     "ReadingListNav",
+    "ReadingListPost",
     "ReadingListRead",
 ]
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import Field, HttpUrl, field_validator
+from pydantic import Field, HttpUrl, field_validator, model_validator
 
 from mokkari.schemas import BaseModel
 from mokkari.schemas.issue import BasicSeries
@@ -60,6 +74,7 @@ class ListType(StrEnum):
 
     Values:
 
+        CREATOR: Creator
         EVENT: Event
         STORY: Story
         CHARACTERS: Characters
@@ -67,11 +82,42 @@ class ListType(StrEnum):
         MASTER: Master
     """
 
+    CREATOR = "CREATOR"
     EVENT = "EVENT"
     STORY = "STORY"
     CHARACTERS = "CHARACTERS"
     TEAMS = "TEAMS"
     MASTER = "MASTER"
+
+
+class IssueType(StrEnum):
+    """Enumeration of the types of an issue in a reading list.
+
+    Values:
+
+        PROLOGUE: Prologue
+        CORE: Core Issue
+        TIE_IN: Tie-In
+        EPILOGUE: Epilogue
+    """
+
+    PROLOGUE = "PROLOGUE"
+    CORE = "CORE"
+    TIE_IN = "TIE_IN"
+    EPILOGUE = "EPILOGUE"
+
+
+class AddPosition(StrEnum):
+    """Enumeration of where issues added to a reading list go.
+
+    Values:
+
+        END: After the existing items
+        BEGINNING: Before the existing items
+    """
+
+    END = "end"
+    BEGINNING = "beginning"
 
 
 class ReadingListIssue(BaseModel):
@@ -232,3 +278,94 @@ class ReadingListRead(BaseModel):
         if v == "":
             return None
         return v
+
+
+class ReadingListPost(BaseModel):
+    """A data model representing a reading list to be created or updated.
+
+    The list is owned by the authenticated user. Only staff can set the attribution
+    fields; Metron ignores them for other users.
+
+    Attributes:
+        name (str, optional): The name of the reading list. Required when creating.
+        desc (str, optional): The description of the reading list.
+        list_type (ListType, optional): The type of the reading list. Metron defaults
+            to EVENT.
+        is_private (bool, optional): Whether the list is visible only to its owner.
+            Metron defaults to False.
+        attribution_source (AttributionSource, optional): Source the reading list was
+            obtained from. An empty string clears it. Staff only.
+        attribution_url (HttpUrl, optional): URL of the page the reading list was
+            obtained from. An empty string clears it. Staff only.
+    """
+
+    name: str | None = Field(default=None, max_length=255)
+    desc: str | None = None
+    list_type: ListType | None = None
+    is_private: bool | None = None
+    attribution_source: AttributionSource | Literal[""] | None = None
+    attribution_url: HttpUrl | Literal[""] | None = Field(default=None, max_length=200)
+
+
+class ReadingListAddItems(BaseModel):
+    """A data model representing issues to add to a reading list.
+
+    Issues already on the list are skipped, and an id given more than once is added
+    once. If any id doesn't exist, Metron adds nothing.
+
+    Attributes:
+        issue_ids (list[int]): The ids of the issues to add, in reading order
+            (1 to 5,000 of them).
+        position (AddPosition): Whether to add them after (the default) or before the
+            existing items.
+    """
+
+    issue_ids: list[int] = Field(min_length=1, max_length=5000)
+    position: AddPosition = AddPosition.END
+
+
+class ReadingListAddItemsResponse(BaseModel):
+    """A data model representing the result of adding issues to a reading list.
+
+    Attributes:
+        added_count (int): The number of issues added.
+        skipped_issue_ids (list[int]): The ids of issues skipped because they were
+            already on the list.
+        items (list[ReadingListItem]): The items added, whose ids can be passed to
+            the item update and remove methods.
+    """
+
+    added_count: int
+    skipped_issue_ids: list[int]
+    items: list[ReadingListItem]
+
+
+class ReadingListItemUpdate(BaseModel):
+    """A data model representing a change to a reading list item.
+
+    At least one field must be set.
+
+    Attributes:
+        order (int, optional): The item's new 1-based position. The rest of the list is
+            renumbered around it, and a position past the end moves it to the end.
+        issue_type (IssueType, optional): The item's issue type. An empty string
+            clears it.
+    """
+
+    order: int | None = Field(default=None, ge=1)
+    issue_type: IssueType | Literal[""] | None = None
+
+    @model_validator(mode="after")
+    def check_a_field_is_set(self) -> "ReadingListItemUpdate":
+        """Raise an error unless ``order`` or ``issue_type`` is set.
+
+        Returns:
+            The validated model.
+
+        Raises:
+            ValueError: If neither field is set.
+        """
+        if self.order is None and self.issue_type is None:
+            msg = "Provide an order or an issue type."
+            raise ValueError(msg)
+        return self

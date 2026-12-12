@@ -1,7 +1,13 @@
+:::mokkari.schemas.reading_list.AddPosition
 :::mokkari.schemas.reading_list.AttributionSource
+:::mokkari.schemas.reading_list.IssueType
 :::mokkari.schemas.reading_list.ListType
+:::mokkari.schemas.reading_list.ReadingListAddItems
+:::mokkari.schemas.reading_list.ReadingListAddItemsResponse
 :::mokkari.schemas.reading_list.ReadingListIssue
 :::mokkari.schemas.reading_list.ReadingListItem
+:::mokkari.schemas.reading_list.ReadingListItemUpdate
 :::mokkari.schemas.reading_list.ReadingListList
 :::mokkari.schemas.reading_list.ReadingListNav
+:::mokkari.schemas.reading_list.ReadingListPost
 :::mokkari.schemas.reading_list.ReadingListRead
