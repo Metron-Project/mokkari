@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-12
+
 ### Added
 
 - Methods for Metron's new reading list write endpoints:
@@ -21,8 +23,8 @@ and this project adheres to
   `IssueType` and `AddPosition` enums are added for their fields. Choice fields
   take a code or the label Metron returns (e.g. `Tie-In`), so a value read back
   can be sent unchanged. Each write drops every cached reading list entry, since
-  a list's detail shows the names of the lists before and after it.
-- `ListType.CREATOR`, a list type Metron already returns.
+  a list's detail shows the names of the lists before and after it (#206).
+- `ListType.CREATOR`, a list type Metron already returns (#206).
 
 ## [5.2.0] - 2026-11-21
 
@@ -267,7 +269,8 @@ and this project adheres to
 See the [GitHub releases](https://github.com/Metron-Project/mokkari/releases)
 for versions before 4.0.0.
 
-[Unreleased]: https://github.com/Metron-Project/mokkari/compare/v5.2.0...HEAD
+[Unreleased]: https://github.com/Metron-Project/mokkari/compare/v5.3.0...HEAD
+[5.3.0]: https://github.com/Metron-Project/mokkari/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/Metron-Project/mokkari/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/Metron-Project/mokkari/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/Metron-Project/mokkari/compare/v4.9.0...v5.0.0
