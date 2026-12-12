@@ -18,11 +18,10 @@ and this project adheres to
   issue type, and remove an item. They take the new `ReadingListPost`,
   `ReadingListAddItems` and `ReadingListItemUpdate` models, and
   `reading_list_add_items()` returns a `ReadingListAddItemsResponse`. The
-  `IssueType` and `AddPosition` enums are added for their fields. Choice
-  fields take a code or the label Metron returns (e.g. `Tie-In`), so a value
-  read back can be sent unchanged. Each write drops every cached reading list
-  entry, since a list's detail shows the names of the lists before and after
-  it.
+  `IssueType` and `AddPosition` enums are added for their fields. Choice fields
+  take a code or the label Metron returns (e.g. `Tie-In`), so a value read back
+  can be sent unchanged. Each write drops every cached reading list entry, since
+  a list's detail shows the names of the lists before and after it.
 - `ListType.CREATOR`, a list type Metron already returns.
 
 ## [5.2.0] - 2026-11-21
