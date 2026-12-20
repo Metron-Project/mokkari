@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-20
+
 ### Added
 
 - Methods for Metron's new bulk reading list item endpoints:
@@ -22,7 +24,7 @@ and this project adheres to
   one drops every cached reading list entry. `reading_list_set_order()` drops
   them even when Metron refuses the order, since the refusal may mean the items
   it was built from were out of date. A fresh read then gets the current items
-  to retry with.
+  to retry with (#208).
 
 ## [5.3.0] - 2026-12-12
 
@@ -285,7 +287,8 @@ and this project adheres to
 See the [GitHub releases](https://github.com/Metron-Project/mokkari/releases)
 for versions before 4.0.0.
 
-[Unreleased]: https://github.com/Metron-Project/mokkari/compare/v5.3.0...HEAD
+[Unreleased]: https://github.com/Metron-Project/mokkari/compare/v5.4.0...HEAD
+[5.4.0]: https://github.com/Metron-Project/mokkari/compare/v5.3.0...v5.4.0
 [5.3.0]: https://github.com/Metron-Project/mokkari/compare/v5.2.0...v5.3.0
 [5.2.0]: https://github.com/Metron-Project/mokkari/compare/v5.1.0...v5.2.0
 [5.1.0]: https://github.com/Metron-Project/mokkari/compare/v5.0.0...v5.1.0
