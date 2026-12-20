@@ -12,8 +12,11 @@ from mokkari.schemas.reading_list import (
     IssueType,
     ListType,
     ReadingListAddItems,
+    ReadingListItemIssueType,
     ReadingListItemUpdate,
     ReadingListPost,
+    ReadingListRemoveItems,
+    ReadingListSetOrder,
 )
 from mokkari.session import Session
 from mokkari.sqlite_cache import SqliteCache
@@ -206,3 +209,127 @@ def test_reading_list_write_drops_other_cached_lists() -> None:
         session.reading_list_items(2)
 
     assert (detail.call_count, items.call_count) == (2, 2)
+
+
+def test_reading_list_set_order(session: Session) -> None:
+    """Setting the order PUTs the item ids to the list's order URL."""
+    with requests_mock.Mocker() as r:
+        r.put(f"{BASE}1/items/order/", status_code=204)
+        result = session.reading_list_set_order(1, ReadingListSetOrder(item_ids=[103, 101, 102]))
+
+    assert result is None
+    assert r.last_request.json() == {"item_ids": [103, 101, 102]}
+
+
+def test_reading_list_set_order_mismatch_raises(session: Session) -> None:
+    """A 400 for an order that doesn't name every item raises ApiError."""
+    body = {"item_ids": ["These items of the reading list are missing; list every item: 102."]}
+    with requests_mock.Mocker() as r:
+        r.put(f"{BASE}1/items/order/", status_code=400, json=body)
+        with pytest.raises(exceptions.ApiError):
+            session.reading_list_set_order(1, ReadingListSetOrder(item_ids=[101]))
+
+
+def test_reading_list_update_items(session: Session) -> None:
+    """Updating items PATCHes a list of ids and issue types and returns the count."""
+    data = [
+        ReadingListItemIssueType(id=101, issue_type=IssueType.CORE),
+        ReadingListItemIssueType.model_validate({"id": 102, "issue_type": "Tie-In"}),
+        ReadingListItemIssueType(id=103, issue_type=""),
+    ]
+    with requests_mock.Mocker() as r:
+        r.patch(f"{BASE}1/items/update/", json={"updated_count": 2})
+        result = session.reading_list_update_items(1, data)
+
+    assert r.last_request.json() == [
+        {"id": 101, "issue_type": "CORE"},
+        {"id": 102, "issue_type": "TIE_IN"},
+        {"id": 103, "issue_type": ""},
+    ]
+    assert result.updated_count == 2
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        pytest.param([], id="empty"),
+        pytest.param([101, 102, 101], id="duplicate"),
+        pytest.param(range(1, 5002), id="too-many"),
+    ],
+)
+def test_reading_list_update_items_invalid(session: Session, ids: Any) -> None:
+    """An empty, oversized or repeated batch raises ValueError without a request."""
+    data = [ReadingListItemIssueType(id=pk, issue_type=IssueType.CORE) for pk in ids]
+    with requests_mock.Mocker() as r:
+        with pytest.raises(ValueError, match="item"):
+            session.reading_list_update_items(1, data)
+        assert r.call_count == 0
+
+
+def test_reading_list_remove_items_by_issue(session: Session) -> None:
+    """Removing by issue id POSTs only issue_ids and returns the result."""
+    with requests_mock.Mocker() as r:
+        r.post(f"{BASE}1/items/remove/", json={"removed_count": 1, "skipped_ids": [5433]})
+        result = session.reading_list_remove_items(
+            1, ReadingListRemoveItems(issue_ids=[5432, 5433])
+        )
+
+    assert r.last_request.json() == {"issue_ids": [5432, 5433]}
+    assert result.removed_count == 1
+    assert result.skipped_ids == [5433]
+
+
+def test_reading_list_remove_items_by_item(session: Session) -> None:
+    """Removing by item id POSTs only item_ids."""
+    with requests_mock.Mocker() as r:
+        r.post(f"{BASE}1/items/remove/", json={"removed_count": 2, "skipped_ids": []})
+        session.reading_list_remove_items(1, ReadingListRemoveItems(item_ids=[101, 102]))
+
+    assert r.last_request.json() == {"item_ids": [101, 102]}
+
+
+@pytest.mark.parametrize(
+    ("method", "args", "register"),
+    [
+        pytest.param(
+            "reading_list_set_order",
+            (ReadingListSetOrder(item_ids=[101]),),
+            lambda r: r.put(f"{BASE}1/items/order/", status_code=204),
+            id="set-order",
+        ),
+        pytest.param(
+            "reading_list_update_items",
+            ([ReadingListItemIssueType(id=101, issue_type=IssueType.CORE)],),
+            lambda r: r.patch(f"{BASE}1/items/update/", json={"updated_count": 1}),
+            id="update-items",
+        ),
+        pytest.param(
+            "reading_list_remove_items",
+            (ReadingListRemoveItems(item_ids=[101]),),
+            lambda r: r.post(
+                f"{BASE}1/items/remove/", json={"removed_count": 1, "skipped_ids": []}
+            ),
+            id="remove-items",
+        ),
+    ],
+)
+def test_reading_list_bulk_write_drops_cached_items(
+    method: str, args: tuple, register: Any
+) -> None:
+    """A bulk item write drops the list's cached items."""
+    with (
+        SqliteCache(":memory:") as cache,
+        requests_mock.Mocker() as r,
+    ):
+        session = Session("abc123", cache=cache, user_agent="pytest")
+        items = r.get(f"{BASE}1/items/", json={"next": None, "results": [_item_json()]})
+        register(r)
+
+        session.reading_list_items(1)
+        session.reading_list_items(1)
+        assert items.call_count == 1
+
+        getattr(session, method)(1, *args)
+        session.reading_list_items(1)
+
+    assert items.call_count == 2

@@ -444,7 +444,7 @@ class _SessionCore:
         """Send a write request, then drop cached entries it may have made stale.
 
         Args:
-            method: HTTP method to use ("POST", "PATCH" or "DELETE").
+            method: HTTP method to use ("POST", "PUT", "PATCH" or "DELETE").
             endpoint: List of path segments to build the API endpoint URL.
             data: The data to send in the request body, or ``None``.
             also_invalidates: Cached resources the write changes besides the one it's sent
@@ -541,7 +541,7 @@ class _SessionCore:
         """Send a request that returns no response body (204 No Content or 200 with no body).
 
         Args:
-            method: HTTP method to use ("POST" or "DELETE").
+            method: HTTP method to use ("POST", "PUT" or "DELETE").
             endpoint: List of path segments to build the API endpoint URL.
             data: Optional data to send in the request body.
             also_invalidates: Other cached resources the write changes (see ``_execute_write``).
@@ -968,7 +968,7 @@ class _SessionCore:
         the request was never sent.
 
         Args:
-            method: HTTP method to use ("GET", "POST", "PATCH" or "DELETE").
+            method: HTTP method to use ("GET", "POST", "PUT", "PATCH" or "DELETE").
             url: The complete URL to send the request to.
             params: Optional query parameters to include in the request.
             headers: HTTP headers to send with the request. Defaults to ``self.header``.

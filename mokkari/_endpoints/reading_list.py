@@ -11,18 +11,25 @@ __all__ = ["ReadingListEndpoints"]
 
 # Imported at runtime, not only for type checking, so typing.get_type_hints() can
 # resolve the detail methods' if_modified_since annotations.
+from collections import Counter
 from datetime import datetime  # noqa: TC003
 from typing import TYPE_CHECKING, overload
 
 from mokkari.cache import ResourceEndpoint
 from mokkari.schemas.reading_list import (
+    MAX_BULK_IDS,
     ReadingListAddItems,
     ReadingListAddItemsResponse,
     ReadingListItem,
+    ReadingListItemIssueType,
     ReadingListItemUpdate,
     ReadingListList,
     ReadingListPost,
     ReadingListRead,
+    ReadingListRemoveItems,
+    ReadingListRemoveItemsResponse,
+    ReadingListSetOrder,
+    ReadingListUpdateItemsResponse,
 )
 
 if TYPE_CHECKING:
@@ -296,3 +303,127 @@ class ReadingListEndpoints(_Base):
             >>> session.reading_list_remove_item(1, 101)
         """
         self._send_void("DELETE", [ResourceEndpoint.READING_LIST, _id, "items", item_pk, "remove"])
+
+    def reading_list_set_order(self, _id: int, data: ReadingListSetOrder) -> None:
+        """Put every item of a reading list in a new order, in one request.
+
+        The items are renumbered 1..n in the order given. Unlike
+        ``reading_list_update_item()``, which moves one item, this sets the whole order
+        at once.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            data: ReadingListSetOrder object with the ids of all of the list's items, in
+                the new order.
+
+        Raises:
+            ApiError: If the ids aren't exactly the list's items (for instance because
+                an item was added or removed since they were read), the list is not
+                found, the user can't manage it, or there's an API error. Nothing
+                changes when Metron refuses the order.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import ReadingListSetOrder
+            >>> items = session.reading_list_items(1)
+            >>> new_order = sorted(items, key=lambda item: item.issue.cover_date)
+            >>> session.reading_list_set_order(
+            ...     1, ReadingListSetOrder(item_ids=[item.id for item in new_order])
+            ... )
+        """
+        self._send_void("PUT", [ResourceEndpoint.READING_LIST, _id, "items", "order"], data)
+
+    def reading_list_update_items(
+        self, _id: int, data: list[ReadingListItemIssueType]
+    ) -> ReadingListUpdateItemsResponse:
+        """Change the issue type of several reading list items at once.
+
+        All or nothing: if any entry names an item that isn't on the list, nothing
+        changes. Use ``reading_list_set_order()`` to move items.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            data: ReadingListItemIssueType objects, one per item (1 to 5,000 of them),
+                each with an item's id and its new issue type.
+
+        Returns:
+            ReadingListUpdateItemsResponse: How many items' issue type changed.
+
+        Raises:
+            ValueError: If ``data`` is empty, has more than 5,000 entries, or names an
+                item more than once. Nothing is sent.
+            ApiError: If an item isn't on the list, the list is not found, the user
+                can't manage it, or there's an API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import IssueType, ReadingListItemIssueType
+            >>> result = session.reading_list_update_items(
+            ...     1,
+            ...     [
+            ...         ReadingListItemIssueType(id=101, issue_type=IssueType.CORE),
+            ...         ReadingListItemIssueType(id=102, issue_type=IssueType.TIE_IN),
+            ...     ],
+            ... )
+            >>> print(result.updated_count)
+        """
+        if not 1 <= len(data) <= MAX_BULK_IDS:
+            msg = f"Provide 1 to {MAX_BULK_IDS} items."
+            raise ValueError(msg)
+        if duplicates := sorted(pk for pk, n in Counter(e.id for e in data).items() if n > 1):
+            msg = f"These item ids are given more than once: {', '.join(map(str, duplicates))}."
+            raise ValueError(msg)
+        return self._handle_write_request(
+            "PATCH",
+            [ResourceEndpoint.READING_LIST, _id, "items", "update"],
+            data,
+            ReadingListUpdateItemsResponse,
+        )
+
+    def reading_list_remove_items(
+        self, _id: int, data: ReadingListRemoveItems
+    ) -> ReadingListRemoveItemsResponse:
+        """Remove several items from a reading list at once, by issue id or item id.
+
+        Ids that match no item of the list are skipped and returned, so a request can
+        be retried safely. The remaining items are renumbered 1..n.
+
+        Note: This endpoint requires authentication. Users can manage their own lists;
+        staff and "reading list editor" members can also manage Metron's lists.
+
+        Args:
+            _id: The unique identifier for the reading list.
+            data: ReadingListRemoveItems object with the issue ids or the item ids to
+                remove.
+
+        Returns:
+            ReadingListRemoveItemsResponse: The number of items removed and the ids
+                skipped.
+
+        Raises:
+            ApiError: If the list is not found, the user can't manage it, or there's an
+                API error.
+            RateLimitError: If the Metron API rate limit has been exceeded.
+
+        Examples:
+            >>> session = Session("your-api-token")
+            >>> from mokkari.schemas.reading_list import ReadingListRemoveItems
+            >>> result = session.reading_list_remove_items(
+            ...     1, ReadingListRemoveItems(issue_ids=[5432, 5433])
+            ... )
+            >>> print(f"Removed {result.removed_count}, skipped {result.skipped_ids}")
+        """
+        return self._handle_write_request(
+            "POST",
+            [ResourceEndpoint.READING_LIST, _id, "items", "remove"],
+            data,
+            ReadingListRemoveItemsResponse,
+        )

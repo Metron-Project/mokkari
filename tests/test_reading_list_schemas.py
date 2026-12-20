@@ -14,11 +14,16 @@ from mokkari.schemas.reading_list import (
     ReadingListAddItemsResponse,
     ReadingListIssue,
     ReadingListItem,
+    ReadingListItemIssueType,
     ReadingListItemUpdate,
     ReadingListList,
     ReadingListNav,
     ReadingListPost,
     ReadingListRead,
+    ReadingListRemoveItems,
+    ReadingListRemoveItemsResponse,
+    ReadingListSetOrder,
+    ReadingListUpdateItemsResponse,
     User,
 )
 
@@ -714,3 +719,85 @@ def test_reading_list_item_update_invalid(fields):
     """An item update needs a field, a positive order and a valid issue type."""
     with pytest.raises(ValidationError):
         ReadingListItemUpdate(**fields)
+
+
+def test_reading_list_set_order():
+    """An order keeps the item ids as given."""
+    assert ReadingListSetOrder(item_ids=[3, 1, 2]).item_ids == [3, 1, 2]
+
+
+def test_reading_list_set_order_allows_more_than_5000():
+    """Metron takes more ids than the usual cap when the list is that long."""
+    assert len(ReadingListSetOrder(item_ids=list(range(1, 6002))).item_ids) == 6001
+
+
+@pytest.mark.parametrize(
+    "item_ids",
+    [
+        pytest.param([], id="empty"),
+        pytest.param([1, 2, 1], id="duplicate"),
+        pytest.param([0], id="zero"),
+        pytest.param(["5"], id="string"),
+        pytest.param([True], id="bool"),
+    ],
+)
+def test_reading_list_set_order_invalid(item_ids):
+    """An empty order, a repeated id or an id that isn't a positive int is rejected."""
+    with pytest.raises(ValidationError):
+        ReadingListSetOrder(item_ids=item_ids)
+
+
+@pytest.mark.parametrize(
+    ("issue_type", "expected"),
+    [
+        (IssueType.CORE, IssueType.CORE),
+        ("Core Issue", IssueType.CORE),
+        ("tie_in", IssueType.TIE_IN),
+        ("", ""),
+    ],
+)
+def test_reading_list_item_issue_type(issue_type, expected):
+    """An issue type takes a code, a label or an empty string."""
+    assert ReadingListItemIssueType(id=1, issue_type=issue_type).issue_type == expected
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({"issue_type": IssueType.CORE}, id="no-id"),
+        pytest.param({"id": 1}, id="no-issue-type"),
+        pytest.param({"id": 0, "issue_type": IssueType.CORE}, id="zero-id"),
+        pytest.param({"id": 1, "issue_type": "Bogus"}, id="bad-issue-type"),
+    ],
+)
+def test_reading_list_item_issue_type_invalid(fields):
+    """An entry needs a positive id and a valid issue type."""
+    with pytest.raises(ValidationError):
+        ReadingListItemIssueType(**fields)
+
+
+def test_reading_list_update_items_response():
+    """The bulk update response holds the count of items changed."""
+    assert ReadingListUpdateItemsResponse(updated_count=3).updated_count == 3
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        pytest.param({}, id="neither"),
+        pytest.param({"issue_ids": [1], "item_ids": [2]}, id="both"),
+        pytest.param({"issue_ids": []}, id="empty"),
+        pytest.param({"item_ids": list(range(1, 5002))}, id="too-many"),
+        pytest.param({"item_ids": [-1]}, id="negative"),
+    ],
+)
+def test_reading_list_remove_items_invalid(fields):
+    """Exactly one non-empty list of up to 5,000 positive ids is required."""
+    with pytest.raises(ValidationError):
+        ReadingListRemoveItems(**fields)
+
+
+def test_reading_list_remove_items_response():
+    """The remove response holds the count removed and the ids skipped."""
+    resp = ReadingListRemoveItemsResponse(removed_count=2, skipped_ids=[9])
+    assert (resp.removed_count, resp.skipped_ids) == (2, [9])
