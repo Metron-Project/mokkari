@@ -432,7 +432,7 @@ class _SessionCore:
         )
         return self._handle_http_response(response)
 
-    def _execute_write(
+    def _execute_write(  # noqa: PLR0913
         self,
         method: str,
         endpoint: list[str | int],
@@ -440,6 +440,7 @@ class _SessionCore:
         *,
         also_invalidates: tuple[str, ...] = (),
         tags: _WriteTags | None = None,
+        stale_on_reject: bool = False,
     ) -> requests.Response:
         """Send a write request, then drop cached entries it may have made stale.
 
@@ -453,6 +454,9 @@ class _SessionCore:
                 the entries of the resource it's sent to that the write may have made stale
                 (see ``Cache``), or ``None`` for all of them. All are dropped if not given,
                 and every entry of ``also_invalidates`` always is.
+            stale_on_reject: Drop the entries even if Metron rejects the write (a 4xx),
+                for a write Metron refuses when it was built from an out-of-date read,
+                so that reading again gets fresh data rather than the stale cached copy.
 
         Returns:
             The HTTP response, not yet checked for errors.
@@ -480,7 +484,7 @@ class _SessionCore:
             rejected = response is not None and (
                 HTTPStatus.BAD_REQUEST <= response.status_code < HTTPStatus.INTERNAL_SERVER_ERROR
             )
-            if not rejected:
+            if stale_on_reject or not rejected:
                 resource = str(endpoint[0])
                 written_tags = None if tags is None else tags(response)
                 self._cache_coordinator.invalidate(
@@ -537,6 +541,7 @@ class _SessionCore:
         data: BaseModel | None = None,
         *,
         also_invalidates: tuple[str, ...] = (),
+        stale_on_reject: bool = False,
     ) -> None:
         """Send a request that returns no response body (204 No Content or 200 with no body).
 
@@ -545,12 +550,20 @@ class _SessionCore:
             endpoint: List of path segments to build the API endpoint URL.
             data: Optional data to send in the request body.
             also_invalidates: Other cached resources the write changes (see ``_execute_write``).
+            stale_on_reject: Drop the cached entries even if Metron rejects the write (see
+                ``_execute_write``).
 
         Raises:
             ApiError: If the request fails.
             RateLimitError: If the Metron API rate limit has been exceeded.
         """
-        response = self._execute_write(method, endpoint, data, also_invalidates=also_invalidates)
+        response = self._execute_write(
+            method,
+            endpoint,
+            data,
+            also_invalidates=also_invalidates,
+            stale_on_reject=stale_on_reject,
+        )
         self._raise_for_status(response)
 
     def _handle_write_request(  # noqa: PLR0913

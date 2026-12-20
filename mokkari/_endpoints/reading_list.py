@@ -323,7 +323,10 @@ class ReadingListEndpoints(_Base):
             ApiError: If the ids aren't exactly the list's items (for instance because
                 an item was added or removed since they were read), the list is not
                 found, the user can't manage it, or there's an API error. Nothing
-                changes when Metron refuses the order.
+                changes when Metron refuses the order. The list's cached entries are
+                dropped even then, since the refusal may mean they're out of date, so
+                calling ``reading_list_items()`` again gets the current items to retry
+                with.
             RateLimitError: If the Metron API rate limit has been exceeded.
 
         Examples:
@@ -335,7 +338,14 @@ class ReadingListEndpoints(_Base):
             ...     1, ReadingListSetOrder(item_ids=[item.id for item in new_order])
             ... )
         """
-        self._send_void("PUT", [ResourceEndpoint.READING_LIST, _id, "items", "order"], data)
+        # Metron refuses an order built from an out-of-date read of the list, which may
+        # have come from the cache, so the cache is dropped even then.
+        self._send_void(
+            "PUT",
+            [ResourceEndpoint.READING_LIST, _id, "items", "order"],
+            data,
+            stale_on_reject=True,
+        )
 
     def reading_list_update_items(
         self, _id: int, data: list[ReadingListItemIssueType]

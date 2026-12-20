@@ -288,6 +288,42 @@ def test_reading_list_remove_items_by_item(session: Session) -> None:
     assert r.last_request.json() == {"item_ids": [101, 102]}
 
 
+def test_reading_list_set_order_refused_drops_cached_items() -> None:
+    """A refused order drops the cached items, so a retry can read the current ones."""
+    with (
+        SqliteCache(":memory:") as cache,
+        requests_mock.Mocker() as r,
+    ):
+        session = Session("abc123", cache=cache, user_agent="pytest")
+        items = r.get(f"{BASE}1/items/", json={"next": None, "results": [_item_json()]})
+        r.put(f"{BASE}1/items/order/", status_code=400, json={"item_ids": ["Missing: 102."]})
+
+        session.reading_list_items(1)
+        with pytest.raises(exceptions.ApiError):
+            session.reading_list_set_order(1, ReadingListSetOrder(item_ids=[101]))
+        session.reading_list_items(1)
+
+    assert items.call_count == 2
+
+
+def test_rejected_write_keeps_cached_items() -> None:
+    """Other rejected writes leave the cache alone."""
+    with (
+        SqliteCache(":memory:") as cache,
+        requests_mock.Mocker() as r,
+    ):
+        session = Session("abc123", cache=cache, user_agent="pytest")
+        items = r.get(f"{BASE}1/items/", json={"next": None, "results": [_item_json()]})
+        r.post(f"{BASE}1/items/remove/", status_code=400, json={"item_ids": ["Bad."]})
+
+        session.reading_list_items(1)
+        with pytest.raises(exceptions.ApiError):
+            session.reading_list_remove_items(1, ReadingListRemoveItems(item_ids=[101]))
+        session.reading_list_items(1)
+
+    assert items.call_count == 1
+
+
 @pytest.mark.parametrize(
     ("method", "args", "register"),
     [

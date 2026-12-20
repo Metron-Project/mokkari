@@ -19,7 +19,10 @@ and this project adheres to
   method returns a `ReadingListUpdateItemsResponse`, and the remove method
   returns a `ReadingListRemoveItemsResponse`. Empty, repeated or oversized ids
   are rejected before anything is sent. Like the other reading list writes, each
-  one drops every cached reading list entry.
+  one drops every cached reading list entry. `reading_list_set_order()` drops
+  them even when Metron refuses the order, since the refusal may mean the items
+  it was built from were out of date. A fresh read then gets the current items
+  to retry with.
 
 ## [5.3.0] - 2026-12-12
 

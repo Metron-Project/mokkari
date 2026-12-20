@@ -85,6 +85,7 @@ class EndpointHelpers(Protocol):
         data: BaseModel | None = None,
         *,
         also_invalidates: tuple[str, ...] = (),
+        stale_on_reject: bool = False,
     ) -> None: ...
 
     @staticmethod
