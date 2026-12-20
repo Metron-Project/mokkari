@@ -6,8 +6,13 @@
 :::mokkari.schemas.reading_list.ReadingListAddItemsResponse
 :::mokkari.schemas.reading_list.ReadingListIssue
 :::mokkari.schemas.reading_list.ReadingListItem
+:::mokkari.schemas.reading_list.ReadingListItemIssueType
 :::mokkari.schemas.reading_list.ReadingListItemUpdate
 :::mokkari.schemas.reading_list.ReadingListList
 :::mokkari.schemas.reading_list.ReadingListNav
 :::mokkari.schemas.reading_list.ReadingListPost
 :::mokkari.schemas.reading_list.ReadingListRead
+:::mokkari.schemas.reading_list.ReadingListRemoveItems
+:::mokkari.schemas.reading_list.ReadingListRemoveItemsResponse
+:::mokkari.schemas.reading_list.ReadingListSetOrder
+:::mokkari.schemas.reading_list.ReadingListUpdateItemsResponse

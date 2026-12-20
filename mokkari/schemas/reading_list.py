@@ -10,11 +10,16 @@ This module provides the following classes:
 - ReadingListAddItemsResponse
 - ReadingListIssue
 - ReadingListItem
+- ReadingListItemIssueType
 - ReadingListItemUpdate
 - ReadingListList
 - ReadingListNav
 - ReadingListPost
 - ReadingListRead
+- ReadingListRemoveItems
+- ReadingListRemoveItemsResponse
+- ReadingListSetOrder
+- ReadingListUpdateItemsResponse
 """
 
 __all__ = [
@@ -26,14 +31,20 @@ __all__ = [
     "ReadingListAddItemsResponse",
     "ReadingListIssue",
     "ReadingListItem",
+    "ReadingListItemIssueType",
     "ReadingListItemUpdate",
     "ReadingListList",
     "ReadingListNav",
     "ReadingListPost",
     "ReadingListRead",
+    "ReadingListRemoveItems",
+    "ReadingListRemoveItemsResponse",
+    "ReadingListSetOrder",
+    "ReadingListUpdateItemsResponse",
 ]
 
-from collections.abc import Callable, Mapping
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal
@@ -52,6 +63,17 @@ from mokkari.schemas.issue import BasicSeries
 from mokkari.schemas.user import User
 
 _HTTP_URL: TypeAdapter[HttpUrl] = TypeAdapter(HttpUrl)
+
+# The most ids Metron takes in one bulk reading list write. Setting the order takes more
+# when the list has more items than this.
+MAX_BULK_IDS = 5000
+
+_PositiveId = Annotated[int, Field(gt=0, strict=True)]
+
+
+def _duplicates(ids: Iterable[int]) -> list[int]:
+    """Return the ids that occur more than once, in ascending order."""
+    return sorted(pk for pk, count in Counter(ids).items() if count > 1)
 
 
 class AttributionSource(StrEnum):
@@ -402,7 +424,7 @@ class ReadingListAddItems(BaseModel):
             existing items.
     """
 
-    issue_ids: list[Annotated[int, Field(gt=0, strict=True)]] = Field(min_length=1, max_length=5000)
+    issue_ids: list[_PositiveId] = Field(min_length=1, max_length=MAX_BULK_IDS)
     position: AddPosition = AddPosition.END
 
 
@@ -452,3 +474,109 @@ class ReadingListItemUpdate(BaseModel):
             msg = "Provide an order or an issue type."
             raise ValueError(msg)
         return self
+
+
+class ReadingListSetOrder(BaseModel):
+    """A data model representing every item of a reading list, in a new order.
+
+    Metron refuses the order, and changes nothing, unless it names every item of the
+    list exactly once, so an order built from an out-of-date read of the list is
+    rejected rather than applied.
+
+    Attributes:
+        item_ids (list[int]): The ids of all of the list's items (not their issues), each
+            once, in the new reading order. Metron takes up to 5,000, or as many as the
+            list has items if that's more.
+    """
+
+    item_ids: list[_PositiveId] = Field(min_length=1)
+
+    @field_validator("item_ids")
+    @classmethod
+    def check_no_duplicates(_cls, v: list[int]) -> list[int]:  # noqa: N804
+        """Raise an error if an item id is given more than once.
+
+        Args:
+            v: The value to validate
+
+        Returns:
+            The value, unchanged.
+
+        Raises:
+            ValueError: If an id is repeated.
+        """
+        if duplicates := _duplicates(v):
+            msg = f"These item ids are given more than once: {', '.join(map(str, duplicates))}."
+            raise ValueError(msg)
+        return v
+
+
+class ReadingListItemIssueType(BaseModel):
+    """A data model representing the new issue type of one reading list item.
+
+    A list of these is sent to change several items' issue types at once.
+
+    Attributes:
+        id (int): The reading list item's id (not its issue's).
+        issue_type (IssueType): The item's issue type. Its label (e.g. "Tie-In"), as
+            ``ReadingListItem`` holds it, is accepted too. An empty string clears it.
+    """
+
+    id: _PositiveId
+    issue_type: _IssueTypeInput | Literal[""]
+
+
+class ReadingListUpdateItemsResponse(BaseModel):
+    """A data model representing the result of changing several items' issue types.
+
+    Attributes:
+        updated_count (int): How many items' issue type changed. Items that already had
+            the type given don't count.
+    """
+
+    updated_count: int
+
+
+class ReadingListRemoveItems(BaseModel):
+    """A data model representing items to remove from a reading list.
+
+    Give exactly one of ``issue_ids`` or ``item_ids``. Ids that match no item of the
+    list are skipped, so a request can be retried safely.
+
+    Attributes:
+        issue_ids (list[int], optional): Remove the items of these issues (1 to 5,000
+            of them).
+        item_ids (list[int], optional): Remove these reading list items (1 to 5,000 of
+            them).
+    """
+
+    issue_ids: list[_PositiveId] | None = Field(default=None, min_length=1, max_length=MAX_BULK_IDS)
+    item_ids: list[_PositiveId] | None = Field(default=None, min_length=1, max_length=MAX_BULK_IDS)
+
+    @model_validator(mode="after")
+    def check_one_field_is_set(self) -> "ReadingListRemoveItems":
+        """Raise an error unless exactly one of ``issue_ids`` or ``item_ids`` is set.
+
+        Returns:
+            The validated model.
+
+        Raises:
+            ValueError: If neither or both are set.
+        """
+        if (self.issue_ids is None) == (self.item_ids is None):
+            msg = "Provide either issue_ids or item_ids, not both."
+            raise ValueError(msg)
+        return self
+
+
+class ReadingListRemoveItemsResponse(BaseModel):
+    """A data model representing the result of removing items from a reading list.
+
+    Attributes:
+        removed_count (int): The number of items removed.
+        skipped_ids (list[int]): The ids given that matched no item of the list, so
+            nothing was removed for them.
+    """
+
+    removed_count: int
+    skipped_ids: list[int]
