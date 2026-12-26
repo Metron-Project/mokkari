@@ -767,7 +767,7 @@ wheels = [
 
 [[package]]
 name = "mokkari"
-version = "5.4.0"
+version = "5.4.1"
 source = { editable = "." }
 default-groups = ["dev", "docs", "lint", "test"]
 dependencies = [
