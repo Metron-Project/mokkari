@@ -8,17 +8,20 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -50,20 +53,15 @@ jobs:
       #       check-out repo and set-up python
       # ----------------------------------------------
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Setup uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
       - name: Setup Python
         run: uv python install ${{ matrix.python-version }}
-      - name: Install unrar
-        run: |
-          if [ "$RUNNER_OS" == "Linux" ]; then
-            sudo apt-get -y install unrar
-          else
-            echo "$RUNNER_OS not supported"
-          fi
-        shell: bash
       - name: Install project
-        run: uv sync --group test
+        run: uv sync --no-default-groups --group test
       - name: Run tests
         run: uv run pytest
+        env:
+          # Keep uv run from re-syncing the default dependency groups.
+          UV_NO_SYNC: "1"
