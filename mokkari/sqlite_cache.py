@@ -166,6 +166,10 @@ class SqliteCache:
             # The schema is checked first, so a file that isn't a cache is left untouched.
             self._init_schema(con)
             self.journal_mode = self._enable_wal(con)
+            # Skips a disk sync on every commit. In WAL mode a power cut can then undo the
+            # latest writes but not corrupt the database; other modes don't promise that.
+            if self.journal_mode == "wal":
+                con.execute("PRAGMA synchronous = NORMAL")
             # Off by default, and needed for a tag to go with its entry however it's removed.
             con.execute("PRAGMA foreign_keys = ON")
             with con:

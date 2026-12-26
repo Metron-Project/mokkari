@@ -13,6 +13,12 @@ and this project adheres to
 - A `py.typed` marker, so type checkers such as mypy use mokkari's type hints.
   Code that uses mokkari may see new type errors that were hidden before.
 
+### Changed
+
+- `SqliteCache` stores entries faster by using SQLite's `synchronous=NORMAL`
+  setting in WAL mode. A power cut may undo the latest cache writes, but can't
+  corrupt the database.
+
 ### Fixed
 
 - A connection dropped partway through a response raises `ApiError` rather than

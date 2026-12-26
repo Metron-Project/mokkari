@@ -841,11 +841,17 @@ def test_persists_across_connections(tmp_path: Path) -> None:
         assert cache.get("key") == {"id": 1}
 
 
+# The values ``PRAGMA synchronous`` reports.
+SYNCHRONOUS_NORMAL = 1
+SYNCHRONOUS_FULL = 2
+
+
 def test_file_backed_uses_wal(tmp_path: Path) -> None:
-    """A file-backed cache uses WAL mode and records its schema version."""
+    """A file-backed cache uses WAL mode, syncs less often, and records its schema version."""
     with sqlite_cache.SqliteCache(tmp_path / "cache.db") as cache:
         assert cache.journal_mode == "wal"
         assert connection(cache).execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert connection(cache).execute("PRAGMA synchronous").fetchone()[0] == SYNCHRONOUS_NORMAL
         assert (
             connection(cache).execute("PRAGMA user_version").fetchone()[0]
             == sqlite_cache.SCHEMA_VERSION
@@ -901,6 +907,8 @@ def test_falls_back_without_wal(
 
     with caplog.at_level(logging.WARNING), sqlite_cache.SqliteCache(tmp_path / "cache.db") as cache:
         assert cache.journal_mode == "delete"
+        # Syncing less often is only safe from corruption in WAL mode.
+        assert connection(cache).execute("PRAGMA synchronous").fetchone()[0] == SYNCHRONOUS_FULL
         cache.store("key", {"id": 1}, resource="series", kind="detail")
         assert cache.get("key") == {"id": 1}
     assert "Couldn't enable WAL" in caplog.text
