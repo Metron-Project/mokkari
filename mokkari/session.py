@@ -462,7 +462,7 @@ class _SessionCore:
             The HTTP response, not yet checked for errors.
 
         Raises:
-            ApiError: For connection errors or timeouts.
+            ApiError: If the request fails without a complete response, e.g. a timeout.
             RateLimitError: When the API rate limit is exceeded.
             RateLimiterError: If an injected ``rate_limiter`` object is missing a required method.
         """
@@ -955,7 +955,7 @@ class _SessionCore:
             requests.Response: The HTTP response object.
 
         Raises:
-            ApiError: For connection errors or timeouts.
+            ApiError: If the request fails without a complete response, e.g. a timeout.
             RateLimitError: When the API rate limit is exceeded (either locally or by the server).
             RateLimiterError: If an injected ``rate_limiter`` object is missing a required method.
         """
@@ -992,11 +992,11 @@ class _SessionCore:
             requests.Response: The HTTP response object.
 
         Raises:
-            ApiError: For connection errors or timeouts.
+            ApiError: If the request fails without a complete response, e.g. a timeout.
             RateLimiterError: If an injected ``rate_limiter`` object is missing a required method.
         """
         # The slot is held from here on, so it must be released on every exit path, not just
-        # the connection errors we translate. ``status`` stays ``None`` unless the response
+        # the request errors we translate. ``status`` stays ``None`` unless the response
         # reported rate-limit headers and they were folded into the session's state.
         status: RateLimitStatus | None = None
         try:
@@ -1014,10 +1014,9 @@ class _SessionCore:
             self._update_cache_status(response.headers)
             if response.status_code == requests.codes.too_many:
                 self._report_rate_limited(self._retry_after_seconds(response))
-        except (
-            requests.exceptions.ConnectionError,
-            requests.exceptions.ReadTimeout,
-        ) as err:
+        except requests.exceptions.RequestException as err:
+            # The base class, since failures while reading the body (e.g. a connection dropped
+            # partway through, a ChunkedEncodingError) aren't ConnectionErrors.
             msg = f"Connection error: {err!r}"
             raise ApiError(msg) from err
         finally:
