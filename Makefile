@@ -88,12 +88,6 @@ T :=
 test:
 	./bin/test.sh $(T)
 
-.PHONY: news
-## Show recent NEWS
-## @category Deploy
-news:
-	head -40 NEWS.md
-
 .PHONY: all
 
 include bin/makefile-help.mk

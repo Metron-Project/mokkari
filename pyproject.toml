@@ -49,7 +49,6 @@ lint = [
   "pyright>=1.1.232",
   "radon[toml]>=6.0.1",
   "ruff>=0.12.4",
-  "types-python-dateutil>=2.8.19",
   "vulture~=2.3",
 ]
 docs = [
@@ -81,21 +80,6 @@ check-hidden = true
 # Remove 'coverd' when this issue is resolved
 # https://github.com/codespell-project/codespell/issues/1212
 ignore-words-list = 'thead,ro,jupyter,coverd,searched,ws'
-
-[tool.isort]
-profile = "black"
-multi_line_output = 3
-line_length = 100
-default_section = "THIRDPARTY"
-known_first_party = []
-known_third_party = [
-  "pydantic",
-  "pytest",
-  "ratelimit",
-  "requests",
-  "requests_mock",
-  "urllib3",
-]
 
 [tool.ruff]
 extend-exclude = ["typings"]
