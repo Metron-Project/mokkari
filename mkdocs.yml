@@ -1,6 +1,6 @@
 site_name: Mokkari
 site_url: https://mokkari.readthedocs.io/en/stable/
-site_description: A python wrapper for the Metron Comic Book Databaser API.
+site_description: A python wrapper for the Metron Comic Book Database API.
 site_author: Brian Pepple
 
 copyright: GPL-3.0
@@ -9,7 +9,7 @@ repo_url: https://github.com/Metron-Project/mokkari
 repo_name: Metron-Project/mokkari
 
 theme:
-  name: material
+  variant: classic
   features:
     - content.code.copy
     - navigation.expand
@@ -29,6 +29,11 @@ theme:
       toggle:
         icon: material/weather-night
         name: Switch to light mode
+
+# Included by pages in docs/, so previews reload when they change.
+watch:
+  - README.md
+  - CHANGELOG.md
 
 markdown_extensions:
   - pymdownx.highlight:

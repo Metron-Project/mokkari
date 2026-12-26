@@ -45,12 +45,7 @@ test = [
   "requests-mock>=1.9.3,<2",
 ]
 lint = ["codespell>=2.1.0", "pyright>=1.1.232", "ruff>=0.12.4", "vulture~=2.3"]
-docs = [
-  "mkdocs>=1.6.0,<2",
-  "mkdocs-include-markdown-plugin>=7.1.6",
-  "mkdocs-material>=9.6.15",
-  "mkdocstrings[python]>=0.29.1",
-]
+docs = ["mkdocstrings-python>=2", "zensical>=0.1.8"]
 
 [tool.uv]
 default-groups = ["dev", "test", "lint", "docs"]
@@ -68,7 +63,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.codespell]
-skip = './cache,./dist,./test-results,.git,.mypy_cache,.pytest_cache,.venv*,node_modules,package-lock.json,uv.lock,run.spec'
+skip = './cache,./dist,./site,./test-results,.git,.mypy_cache,.pytest_cache,.venv*,node_modules,package-lock.json,uv.lock,run.spec'
 builtin = 'clear,rare,code'
 check-hidden = true
 # Remove 'coverd' when this issue is resolved
