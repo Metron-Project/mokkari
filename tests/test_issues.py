@@ -753,7 +753,7 @@ def test_tpb() -> None:
 
 
 def test_bad_issue(talker: Session) -> None:
-    """Test for a non-existant issue."""
+    """Test for a non-existent issue."""
     with requests_mock.Mocker() as r:
         r.get(
             "https://metron.cloud/api/issue/-1/",

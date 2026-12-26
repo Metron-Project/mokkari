@@ -30,7 +30,7 @@ class RateLimitError(Exception):
     - The specific limit value, as last reported by Metron
     - Human-readable wait time before the next request can be made
 
-    Session pre-empts requests locally once the most recently observed
+    Session preempts requests locally once the most recently observed
     headers show a window is exhausted, avoiding an HTTP call that would fail
     on the server side anyway.
 

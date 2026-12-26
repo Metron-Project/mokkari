@@ -44,14 +44,7 @@ test = [
   "pytest-cov>=6.2.1",
   "requests-mock>=1.9.3,<2",
 ]
-lint = [
-  "codespell>=2.1.0",
-  "pyright>=1.1.232",
-  "radon[toml]>=6.0.1",
-  "ruff>=0.12.4",
-  "types-python-dateutil>=2.8.19",
-  "vulture~=2.3",
-]
+lint = ["codespell>=2.1.0", "pyright>=1.1.232", "ruff>=0.12.4", "vulture~=2.3"]
 docs = [
   "mkdocs>=1.6.0,<2",
   "mkdocs-include-markdown-plugin>=7.1.6",
@@ -80,22 +73,7 @@ builtin = 'clear,rare,code'
 check-hidden = true
 # Remove 'coverd' when this issue is resolved
 # https://github.com/codespell-project/codespell/issues/1212
-ignore-words-list = 'thead,ro,jupyter,coverd,searched,ws'
-
-[tool.isort]
-profile = "black"
-multi_line_output = 3
-line_length = 100
-default_section = "THIRDPARTY"
-known_first_party = []
-known_third_party = [
-  "pydantic",
-  "pytest",
-  "ratelimit",
-  "requests",
-  "requests_mock",
-  "urllib3",
-]
+ignore-words-list = 'thead,ro,jupyter,coverd,searched,ws,deque,falsy,commitish'
 
 [tool.ruff]
 extend-exclude = ["typings"]
@@ -262,9 +240,6 @@ addopts = """
 """
 junit_family = "xunit2"
 testpaths = "tests"
-
-[tool.radon]
-exclude = "*~,.git/*,.mypy_cache/*,.pytest_cache/*,.venv*,__pycache__/*,cache/*,dist/*,node_modules/*,test-results/*,typings/*"
 
 [tool.tox]
 env_list = ["3.11", "3.12", "3.13", "3.14", "3.15"]

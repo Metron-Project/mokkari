@@ -60,7 +60,7 @@ def test_update_rate_limit_status_ignores_response_without_headers(session: Sess
 
 
 def test_check_rate_limit_allows_request_when_no_state_observed(session: Session) -> None:
-    """Nothing is known yet, so the first request is never pre-emptively blocked."""
+    """Nothing is known yet, so the first request is never preemptively blocked."""
     session._check_rate_limit()  # should not raise
 
 
