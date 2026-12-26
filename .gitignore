@@ -76,6 +76,7 @@ requirements.txt
 .scrapy
 sdist/
 share/python-wheels/
+/site
 __snapshots__
 *.so
 *.spec

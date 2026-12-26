@@ -1,4 +1,4 @@
-# Read the Docs configuration file for Sphinx projects
+# Read the Docs configuration file
 # See https://docs.readthedocs.io/en/stable/config-file/v2.html for details
 
 # Required
@@ -13,8 +13,10 @@ build:
     post_create_environment:
       - pip install uv
     post_install:
-      - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --group docs --inexact
-
-# Build documentation in the "docs/" directory with Sphinx
-mkdocs:
-  configuration: mkdocs.yml
+      - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --no-default-groups --group docs --inexact
+    build:
+      html:
+        - zensical build --clean --strict
+        # Zensical writes to site/, and Read the Docs publishes this directory.
+        - mkdir -p $READTHEDOCS_OUTPUT/html/
+        - cp --recursive site/* $READTHEDOCS_OUTPUT/html/
