@@ -1830,10 +1830,11 @@ def test_sent_write_invalidates_when_rate_limiter_fails_after(dummy_api_token: s
     [
         {"status_code": 500},
         {"exc": requests.exceptions.ReadTimeout},
+        {"exc": requests.exceptions.ChunkedEncodingError},
         {"text": "not json"},
         {"json": {"detail": "Something went wrong."}},
     ],
-    ids=["server_error", "timeout", "invalid_json", "detail"],
+    ids=["server_error", "timeout", "dropped_connection", "invalid_json", "detail"],
 )
 def test_write_that_may_have_applied_invalidates(
     dummy_api_token: str, response: dict[str, Any]

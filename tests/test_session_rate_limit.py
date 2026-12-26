@@ -14,7 +14,7 @@ from email.utils import format_datetime
 from unittest.mock import MagicMock
 
 import pytest
-from requests.exceptions import ConnectionError as ConnError, TooManyRedirects
+from requests.exceptions import ConnectionError as ConnError
 
 from mokkari import exceptions, rate_limit
 from mokkari.rate_limit import HeaderPacedRateLimiter
@@ -300,10 +300,8 @@ def test_rate_limiter_release_called_with_none_on_connection_error(
     assert calls == [("acquire", rate_limit.RateLimitStatus()), ("release", None)]
 
 
-def test_rate_limiter_release_called_on_unhandled_request_exception(
-    session: Session, monkeypatch
-) -> None:
-    """An exception other than ConnectionError/ReadTimeout still releases the slot."""
+def test_rate_limiter_release_called_on_unhandled_exception(session: Session, monkeypatch) -> None:
+    """An exception that isn't translated to ApiError still releases the slot."""
     calls = []
 
     class FakeLimiter:
@@ -319,12 +317,12 @@ def test_rate_limiter_release_called_on_unhandled_request_exception(
     session.rate_limiter = FakeLimiter()
 
     def mock_request(*args, **kwargs):
-        msg = "too many redirects"
-        raise TooManyRedirects(msg)
+        msg = "not a requests error"
+        raise RuntimeError(msg)
 
     monkeypatch.setattr(session._http, "request", mock_request)
 
-    with pytest.raises(TooManyRedirects):
+    with pytest.raises(RuntimeError, match="not a requests error"):
         session._request_data("GET", "https://test.com/api/issue/1")
 
     assert calls == [("acquire", rate_limit.RateLimitStatus()), ("release", None)]

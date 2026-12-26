@@ -8,6 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- A connection dropped partway through a response raises `ApiError` rather than
+  `requests.exceptions.ChunkedEncodingError`. The same goes for any other
+  `requests` error, such as a response that can't be decompressed or too many
+  redirects.
+
 ## [5.4.0] - 2026-12-20
 
 ### Added

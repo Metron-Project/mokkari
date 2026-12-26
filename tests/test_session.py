@@ -17,7 +17,13 @@ import pytest
 import requests
 import requests_mock
 from requests.adapters import DEFAULT_POOLSIZE, HTTPAdapter
-from requests.exceptions import ConnectionError as ConnError
+from requests.exceptions import (
+    ChunkedEncodingError,
+    ConnectionError as ConnError,
+    ContentDecodingError,
+    ReadTimeout,
+    TooManyRedirects,
+)
 
 import mokkari.session as session_module
 from mokkari import exceptions, rate_limit
@@ -632,15 +638,20 @@ def test__execute_write_post_with_image(monkeypatch, session, tmp_path, make_res
     assert out.json() == {"foo": "bar"}
 
 
-def test__request_data_connection_error(monkeypatch, session):
+@pytest.mark.parametrize(
+    "error",
+    [ConnError, ReadTimeout, ChunkedEncodingError, ContentDecodingError, TooManyRedirects],
+)
+def test__request_data_connection_error(monkeypatch, session, error):
     # Arrange
-    def raise_conn(*a, **k):
-        raise ConnError
+    def raise_error(*a, **k):
+        raise error
 
-    monkeypatch.setattr(session._http, "request", raise_conn)
+    monkeypatch.setattr(session._http, "request", raise_error)
     # Act & Assert
-    with pytest.raises(exceptions.ApiError):
+    with pytest.raises(exceptions.ApiError) as excinfo:
         session._request_data("GET", "url")
+    assert isinstance(excinfo.value.__cause__, error)
 
 
 def test__request_data_detail(monkeypatch, session, make_response):
