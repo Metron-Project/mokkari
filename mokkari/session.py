@@ -1202,7 +1202,7 @@ class _SessionCore:
         Metron's sustained (daily) limit varies per user based on OpenCollective
         donor tier, so mokkari doesn't track it locally with a fixed quota.
         Instead it trusts the most recently observed ``X-RateLimit-*`` response
-        headers, and only pre-empts a request once those headers show a window
+        headers, and only preempts a request once those headers show a window
         is already exhausted.
 
         Not synchronized with request dispatch: this check and the subsequent
@@ -1286,7 +1286,7 @@ class Session(
       this limit varies per user and can change at any time, Session does not
       track it locally with a fixed quota. Instead it reads the
       ``X-RateLimit-*`` headers Metron returns with every response and only
-      pre-empts a request once those headers show the current window is
+      preempts a request once those headers show the current window is
       exhausted (see ``rate_limit_status``).
 
     **Important**: When rate limits are exceeded, a RateLimitError is raised immediately
@@ -1294,7 +1294,7 @@ class Session(
     appropriately (see examples below).
 
     **Thread safety**: A single ``Session`` can be shared across threads. By default its
-    pre-emptive rate-limit check is advisory, not a hard gate: it only raises once the
+    preemptive rate-limit check is advisory, not a hard gate: it only raises once the
     *last known* response headers show a window is exhausted, and that check isn't
     serialized with sending the request. Concurrent threads can each pass the check and
     send their requests before a response comes back to update ``rate_limit_status``, so

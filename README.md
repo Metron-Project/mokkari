@@ -63,7 +63,7 @@ The API allows at least 20 requests per minute (the server may allow more when
 load is low), plus a daily limit that starts at 5,000 requests and is raised for
 [OpenCollective](https://opencollective.com/metron) donors (up to 25,000/day).
 Because the daily limit varies per user, mokkari doesn't hardcode it — it reads
-the `X-RateLimit-*` headers Metron returns with every response and pre-empts a
+the `X-RateLimit-*` headers Metron returns with every response and preempts a
 request once those headers show a window is exhausted, avoiding an HTTP call
 that would fail anyway. When a rate limit is exceeded, a `RateLimitError` is
 raised.
