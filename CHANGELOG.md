@@ -8,6 +8,11 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- A `py.typed` marker, so type checkers such as mypy use mokkari's type hints.
+  Code that uses mokkari may see new type errors that were hidden before.
+
 ### Fixed
 
 - A connection dropped partway through a response raises `ApiError` rather than
