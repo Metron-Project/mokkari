@@ -1,0 +1,17 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # One PR for all the actions, rather than one each.
+    groups:
+      actions:
+        patterns:
+          - "*"
+    ignore:
+      # v8 removes template variables release-drafter.yml uses, and the 4.x branch's v6
+      # workflow reads that same file from main.
+      - dependency-name: release-drafter/release-drafter
+        update-types:
+          - version-update:semver-major
