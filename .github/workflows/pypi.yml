@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: read
+  # Lets uv publish get a short-lived token from PyPI (trusted publishing).
+  id-token: write
 
 jobs:
   run:
@@ -22,4 +24,4 @@ jobs:
         run: uv build
 
       - name: Publish
-        run: uv publish -t ${{ secrets.PYPI_TOKEN }}
+        run: uv publish --trusted-publishing always
